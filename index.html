@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jetro - Lista de compras</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Arial, sans-serif; background:#eef3fb; padding-bottom:110px; }
+  header { background:#0b3d91; color:#fff; padding:16px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:22px; }
+  header .count { font-size:14px; opacity:.9; margin-top:4px; }
+  .search { width:100%; padding:12px; margin-top:10px; border:none; border-radius:10px; font-size:16px; }
+  .cat { background:#fff; margin:12px; border-radius:14px; box-shadow:0 1px 4px rgba(0,0,0,.15); overflow:hidden; }
+  .cat h2 { margin:0; padding:14px; background:#0b3d91; color:#fff; font-size:17px; display:flex; justify-content:space-between; cursor:pointer; }
+  .badge { background:#d62828; border-radius:12px; padding:2px 10px; font-size:14px; }
+  .items { display:none; padding:6px 14px; }
+  .cat.open .items { display:block; }
+  .item { display:flex; align-items:center; padding:12px 0; border-bottom:1px solid #eee; font-size:17px; }
+  .item input { width:26px; height:26px; margin-right:14px; }
+  .item.falta { color:#d62828; font-weight:bold; }
+  .item .del { margin-left:auto; color:#999; font-size:20px; padding:0 8px; }
+  .add { display:flex; gap:8px; padding:10px 0; }
+  .add input { flex:1; padding:10px; font-size:16px; border:1px solid #ccc; border-radius:8px; }
+  .add button { padding:10px 14px; background:#0b3d91; color:#fff; border:none; border-radius:8px; font-size:16px; }
+  .bar { position:fixed; bottom:0; left:0; right:0; background:#fff; padding:10px; box-shadow:0 -2px 8px rgba(0,0,0,.2); display:flex; gap:8px; }
+  .bar button { flex:1; padding:16px; font-size:17px; border:none; border-radius:12px; font-weight:bold; }
+  #enviar { background:#25d366; color:#fff; flex:3; }
+  #limpiar { background:#ddd; color:#333; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛒 JETRO - Lista de compras</h1>
+  <div class="count" id="count"></div>
+  <input class="search" id="search" placeholder="Buscar producto...">
+</header>
+<div id="app"></div>
+<div class="bar">
+  <button id="limpiar">Limpiar</button>
+  <button id="enviar">Enviar al manager por WhatsApp</button>
+</div>
+
+<script>
+const NUMERO_MANAGER = ""; // Opcional: pon aquí el número con código de país, ej: 15551234567
+
+const DEFAULT = {
+  "1. Fish - Seaweed": ["Salmon - 4 oz","Tuna - 4 oz","Seaweed","Anchovies"],
+  "2. Quesos - Huevos - Wraps": ["Mozzarella Supremo Italian","Ricotta","Parmesan","Mascarpone","Provolone","Vegan Mozzarella","Eggs","Spinach Wraps","Whole Wheat Wraps","Goat Cheese"],
+  "3. Carnes - Fries": ["Chicken Breast","Chicken Wings","Ham","Salami","Pepperoni","Bacon","Philly Steak - 6 oz","Chicken Parm Patties"],
+  "4. Verduras": ["Basil","Mushrooms","Cilantro","Arugula","Kale","Oranges (Box)","Lettuce Mix","Spinach","Tofu (Firm)","Tomato Cherry","Tomato Regular","Pumpkin - Calabaza","Avocado","Lemons","Cucumber","Green Pepper (B)","Red Pepper (B)","Celery","Carrots","White Onions","Red Onions","Scallions","Potatoes for Soup","Sweet Potatoes"],
+  "5. Congelados - Lasagna": ["Lasagna Sheets","Corn - Frozen","Corn Maiz Congelado","BBQ Sauce","Buffalo Sauce"],
+  "6. Cajas de Pizza": ["Bags #4","Bags #12","Sub Bags","Sub Packaging - 15\""],
+  "7. Pineapple & Olives": ["Pineapple Tidbits","Black Olives - Sliced","Green Olives - Sliced","Pickles","Jalapeño","Flour Golden Tiger","Salt","Semolina","Brown Sugar"],
+  "8. Dark Brown Sugar y Garbanzos": ["Dark Brown Sugar","Chickpeas - Garbanzos"],
+  "9. Tomatoes & Pasta": ["Tomato Magic","Thin Spaghetti","Lentil","Brown Rice - Uncle Ben","Vegetable Oil","Ketchup Packets","Mayonnaise Packets","Greek Dressing","Ranch Dressing","Blue Cheese","Caesar Dressing"],
+  "10. Sodas & Platos": ["Paper Plates","2 LT Ice Tea","2 LT Orange"],
+  "11. Containers": ["Cake Containers 5x5","2 oz Cups","2 oz Lids","4 oz Cups","4 oz Lids","9x6 Containers","12 oz Soup Containers","Lasagna Containers - 7 inches","Lasagna Lids - 7 inch"]
+};
+
+let data = JSON.parse(localStorage.getItem("jetro_data") || "null") || DEFAULT;
+let falta = JSON.parse(localStorage.getItem("jetro_falta") || "[]");
+let abiertas = {};
+
+function guardar() {
+  localStorage.setItem("jetro_data", JSON.stringify(data));
+  localStorage.setItem("jetro_falta", JSON.stringify(falta));
+}
+
+function pintar() {
+  const q = document.getElementById("search").value.toLowerCase();
+  const app = document.getElementById("app");
+  app.innerHTML = "";
+  for (const cat in data) {
+    const items = data[cat].filter(p => p.toLowerCase().includes(q));
+    if (q && items.length === 0) continue;
+    const n = data[cat].filter(p => falta.includes(p)).length;
+    const div = document.createElement("div");
+    div.className = "cat" + ((abiertas[cat] || q) ? " open" : "");
+    div.innerHTML = `<h2>${cat}<span class="badge" style="${n? '' : 'display:none'}">${n}</span></h2><div class="items"></div>`;
+    div.querySelector("h2").onclick = () => { abiertas[cat] = !abiertas[cat]; pintar(); };
+    const box = div.querySelector(".items");
+    items.forEach(p => {
+      const row = document.createElement("div");
+      row.className = "item" + (falta.includes(p) ? " falta" : "");
+      row.innerHTML = `<input type="checkbox" ${falta.includes(p) ? "checked" : ""}><span>${p}</span><span class="del">✕</span>`;
+      row.querySelector("input").onchange = () => {
+        falta = falta.includes(p) ? falta.filter(x => x !== p) : [...falta, p];
+        guardar(); pintar();
+      };
+      row.querySelector(".del").onclick = () => {
+        if (confirm("¿Quitar " + p + "?")) {
+          data[cat] = data[cat].filter(x => x !== p);
+          falta = falta.filter(x => x !== p);
+          guardar(); pintar();
+        }
+      };
+      box.appendChild(row);
+    });
+    const add = document.createElement("div");
+    add.className = "add";
+    add.innerHTML = `<input placeholder="Agregar producto..."><button>+</button>`;
+    add.querySelector("button").onclick = () => {
+      const v = add.querySelector("input").value.trim();
+      if (v) { data[cat].push(v); guardar(); pintar(); }
+    };
+    box.appendChild(add);
+    app.appendChild(div);
+  }
+  document.getElementById("count").textContent = "Faltan: " + falta.length;
+}
+
+document.getElementById("search").oninput = pintar;
+
+document.getElementById("limpiar").onclick = () => {
+  if (confirm("¿Limpiar toda la lista de faltantes?")) { falta = []; guardar(); pintar(); }
+};
+
+document.getElementById("enviar").onclick = () => {
+  if (falta.length === 0) { alert("No hay nada marcado."); return; }
+  let msg = "*Falta en Jetro:*\n";
+  for (const cat in data) {
+    const f = data[cat].filter(p => falta.includes(p));
+    if (f.length) msg += "\n*" + cat + "*\n" + f.map(p => "- " + p).join("\n") + "\n";
+  }
+  window.open("https://wa.me/" + NUMERO_MANAGER + "?text=" + encodeURIComponent(msg), "_blank");
+};
+
+pintar();
+</script>
+</body>
+</html>
