@@ -169,6 +169,7 @@ if (params.has("l")) {
   };
 
   document.getElementById("enviar").onclick = () => {
+   try {
     if (falta.length === 0) { alert("No hay nada marcado."); return; }
     const lista = [];
     for (const cat in data) data[cat].forEach(p => { if (falta.includes(p)) lista.push([cat, p, stock[p] || ""]); });
@@ -178,7 +179,8 @@ if (params.has("l")) {
     const [y, m, d] = fechaInput.value.split("-");
     const f = new Date(y, m - 1, d).toLocaleDateString("es", { day:"numeric", month:"long", year:"numeric" });
     const msg = "Lista de Jetro - " + f + "\n" + enlace;
-    window.open("https://wa.me/" + NUMERO_MANAGER + "?text=" + encodeURIComponent(msg), "_blank");
+    location.href = "https://wa.me/" + NUMERO_MANAGER + "?text=" + encodeURIComponent(msg);
+   } catch (e) { alert("Error: " + e.message); }
   };
 
   pintar();
