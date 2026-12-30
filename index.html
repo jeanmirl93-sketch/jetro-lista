@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lista de Jetro</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Arial, sans-serif; background:#eef3fb; padding-bottom:130px; }
+  header { background:#0b3d91; color:#fff; padding:16px; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:22px; }
+  header .sub { font-size:14px; opacity:.9; margin-top:4px; }
+  .search { width:100%; padding:12px; margin-top:10px; border:none; border-radius:10px; font-size:16px; }
+  .cat { background:#fff; margin:12px; border-radius:14px; box-shadow:0 1px 4px rgba(0,0,0,.15); overflow:hidden; }
+  .cat h2 { margin:0; padding:14px; background:#0b3d91; color:#fff; font-size:17px; display:flex; justify-content:space-between; cursor:pointer; }
+  .badge { background:#d62828; border-radius:12px; padding:2px 10px; font-size:14px; }
+  .items { display:none; padding:6px 14px; }
+  .cat.open .items { display:block; }
+  .item { display:flex; align-items:center; padding:10px 0; border-bottom:1px solid #eee; font-size:17px; gap:8px; }
+  .item input[type=checkbox] { width:26px; height:26px; margin-right:6px; flex-shrink:0; }
+  .item .nombre { flex:1; }
+  .item.falta .nombre { color:#d62828; font-weight:bold; }
+  .item .stock { width:100px; padding:8px; font-size:15px; border:1px solid #ccc; border-radius:8px; }
+  .item .del { color:#999; font-size:20px; padding:0 6px; }
+  .add { display:flex; gap:8px; padding:10px 0; }
+  .add input { flex:1; padding:10px; font-size:16px; border:1px solid #ccc; border-radius:8px; }
+  .add button { padding:10px 14px; background:#0b3d91; color:#fff; border:none; border-radius:8px; font-size:16px; }
+  .bar { position:fixed; bottom:0; left:0; right:0; background:#fff; padding:10px; box-shadow:0 -2px 8px rgba(0,0,0,.2); }
+  .bar .fila { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .bar label { font-size:15px; font-weight:bold; color:#0b3d91; }
+  .bar input[type=date] { flex:1; padding:10px; font-size:16px; border:1px solid #ccc; border-radius:8px; }
+  .bar button { width:100%; padding:16px; font-size:17px; border:none; border-radius:12px; font-weight:bold; }
+  #enviar { background:#25d366; color:#fff; }
+  #limpiar { background:#ddd; color:#333; margin-top:6px; padding:10px; font-size:15px; }
+  .vista .cat .items { display:block; }
+  .vista .item { color:#d62828; font-weight:bold; }
+  .vista .item .qty { margin-left:auto; background:#eef3fb; color:#0b3d91; border-radius:8px; padding:4px 10px; font-size:15px; white-space:nowrap; }
+  .vacio { text-align:center; padding:40px; color:#666; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛒 Lista de Jetro</h1>
+  <div class="sub" id="sub"></div>
+  <input class="search" id="search" placeholder="Buscar producto...">
+</header>
+<div id="app"></div>
+<div class="bar" id="bar">
+  <div class="fila">
+    <label for="fecha">Fecha:</label>
+    <input type="date" id="fecha">
+  </div>
+  <button id="enviar">Enviar enlace por WhatsApp</button>
+  <button id="limpiar">Limpiar lista</button>
+</div>
+
+<script>
+const NUMERO_MANAGER = ""; // Opcional: número con código de país, ej: 15551234567
+
+const DEFAULT = {
+  "1. Fish - Seaweed": ["Salmon - 4 oz","Tuna - 4 oz","Seaweed","Anchovies"],
+  "2. Quesos - Huevos - Wraps": ["Mozzarella Supremo Italian","Ricotta","Parmesan","Mascarpone","Provolone","Vegan Mozzarella","Eggs","Spinach Wraps","Whole Wheat Wraps","Goat Cheese"],
+  "3. Carnes - Fries": ["Chicken Breast","Chicken Wings","Ham","Salami","Pepperoni","Bacon","Philly Steak - 6 oz","Chicken Parm Patties"],
+  "4. Verduras": ["Basil","Mushrooms","Cilantro","Arugula","Kale","Oranges (Box)","Lettuce Mix","Spinach","Tofu (Firm)","Tomato Cherry","Tomato Regular","Pumpkin - Calabaza","Avocado","Lemons","Cucumber","Green Pepper (B)","Red Pepper (B)","Celery","Carrots","White Onions","Red Onions","Scallions","Potatoes for Soup","Sweet Potatoes"],
+  "5. Congelados - Lasagna": ["Lasagna Sheets","Corn - Frozen","Corn Maiz Congelado","BBQ Sauce","Buffalo Sauce"],
+  "6. Cajas de Pizza": ["Bags #4","Bags #12","Sub Bags","Sub Packaging - 15\""],
+  "7. Pineapple & Olives": ["Pineapple Tidbits","Black Olives - Sliced","Green Olives - Sliced","Pickles","Jalapeño","Flour Golden Tiger","Salt","Semolina","Brown Sugar"],
+  "8. Dark Brown Sugar y Garbanzos": ["Dark Brown Sugar","Chickpeas - Garbanzos"],
+  "9. Tomatoes & Pasta": ["Tomato Magic","Thin Spaghetti","Lentil","Brown Rice - Uncle Ben","Vegetable Oil","Ketchup Packets","Mayonnaise Packets","Greek Dressing","Ranch Dressing","Blue Cheese","Caesar Dressing"],
+  "10. Sodas & Platos": ["Paper Plates","2 LT Ice Tea","2 LT Orange"],
+  "11. Containers": ["Cake Containers 5x5","2 oz Cups","2 oz Lids","4 oz Cups","4 oz Lids","9x6 Containers","12 oz Soup Containers","Lasagna Containers - 7 inches","Lasagna Lids - 7 inch"]
+};
+
+const app = document.getElementById("app");
+const params = new URLSearchParams(location.search);
+
+// ---------- VISTA DEL MANAGER (cuando abre el enlace) ----------
+if (params.has("l")) {
+  document.body.classList.add("vista");
+  document.getElementById("bar").style.display = "none";
+  document.querySelector(".search").style.display = "none";
+  const fechaTxt = params.get("f");
+  if (fechaTxt) {
+    const [y, m, d] = fechaTxt.split("-");
+    const f = new Date(y, m - 1, d);
+    document.getElementById("sub").textContent = f.toLocaleDateString("es", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+  }
+  let lista = [];
+  try { lista = JSON.parse(decodeURIComponent(escape(atob(params.get("l"))))); } catch (e) {}
+  const grupos = {};
+  lista.forEach(([c, p, q]) => { (grupos[c] = grupos[c] || []).push([p, q]); });
+  const cats = Object.keys(grupos);
+  if (!cats.length) { app.innerHTML = '<div class="vacio">No hay productos en esta lista.</div>'; }
+  cats.forEach(c => {
+    const div = document.createElement("div");
+    div.className = "cat open";
+    div.innerHTML = `<h2>${c}<span class="badge">${grupos[c].length}</span></h2><div class="items">` +
+      grupos[c].map(([p, q]) => `<div class="item"><span>• ${p}</span>${q ? `<span class="qty">Hay: ${q}</span>` : ""}</div>`).join("") + `</div>`;
+    app.appendChild(div);
+  });
+} else {
+// ---------- VISTA DE JEAN (para marcar lo que falta) ----------
+  let data = JSON.parse(localStorage.getItem("jetro_data") || "null") || DEFAULT;
+  let falta = JSON.parse(localStorage.getItem("jetro_falta") || "[]");
+  let stock = JSON.parse(localStorage.getItem("jetro_stock") || "{}");
+  let abiertas = {};
+  const fechaInput = document.getElementById("fecha");
+  const hoy = new Date();
+  fechaInput.value = hoy.getFullYear() + "-" + String(hoy.getMonth()+1).padStart(2,"0") + "-" + String(hoy.getDate()).padStart(2,"0");
+
+  function guardar() {
+    localStorage.setItem("jetro_data", JSON.stringify(data));
+    localStorage.setItem("jetro_falta", JSON.stringify(falta));
+    localStorage.setItem("jetro_stock", JSON.stringify(stock));
+  }
+
+  function pintar() {
+    const q = document.getElementById("search").value.toLowerCase();
+    app.innerHTML = "";
+    for (const cat in data) {
+      const items = data[cat].filter(p => p.toLowerCase().includes(q));
+      if (q && items.length === 0) continue;
+      const n = data[cat].filter(p => falta.includes(p)).length;
+      const div = document.createElement("div");
+      div.className = "cat" + ((abiertas[cat] || q) ? " open" : "");
+      div.innerHTML = `<h2>${cat}<span class="badge" style="${n ? '' : 'display:none'}">${n}</span></h2><div class="items"></div>`;
+      div.querySelector("h2").onclick = () => { abiertas[cat] = !abiertas[cat]; pintar(); };
+      const box = div.querySelector(".items");
+      items.forEach(p => {
+        const row = document.createElement("div");
+        row.className = "item" + (falta.includes(p) ? " falta" : "");
+        row.innerHTML = `<input type="checkbox" ${falta.includes(p) ? "checked" : ""}><span class="nombre"></span><input class="stock" placeholder="Hay..."><span class="del">✕</span>`;
+        row.querySelector(".nombre").textContent = p;
+        const st = row.querySelector(".stock");
+        st.value = stock[p] || "";
+        st.onchange = () => { stock[p] = st.value.trim(); guardar(); };
+        row.querySelector("input[type=checkbox]").onchange = () => {
+          falta = falta.includes(p) ? falta.filter(x => x !== p) : [...falta, p];
+          guardar(); pintar();
+        };
+        row.querySelector(".del").onclick = () => {
+          if (confirm("¿Quitar " + p + "?")) {
+            data[cat] = data[cat].filter(x => x !== p);
+            falta = falta.filter(x => x !== p);
+            delete stock[p];
+            guardar(); pintar();
+          }
+        };
+        box.appendChild(row);
+      });
+      const add = document.createElement("div");
+      add.className = "add";
+      add.innerHTML = `<input placeholder="Agregar producto..."><button>+</button>`;
+      add.querySelector("button").onclick = () => {
+        const v = add.querySelector("input").value.trim();
+        if (v) { data[cat].push(v); guardar(); pintar(); }
+      };
+      box.appendChild(add);
+      app.appendChild(div);
+    }
+    document.getElementById("sub").textContent = "Faltan: " + falta.length;
+  }
+
+  document.getElementById("search").oninput = pintar;
+
+  document.getElementById("limpiar").onclick = () => {
+    if (confirm("¿Limpiar toda la lista de faltantes y las cantidades?")) { falta = []; stock = {}; guardar(); pintar(); }
+  };
+
+  document.getElementById("enviar").onclick = () => {
+    if (falta.length === 0) { alert("No hay nada marcado."); return; }
+    const lista = [];
+    for (const cat in data) data[cat].forEach(p => { if (falta.includes(p)) lista.push([cat, p, stock[p] || ""]); });
+    const codigo = btoa(unescape(encodeURIComponent(JSON.stringify(lista))));
+    const base = location.origin + location.pathname;
+    const enlace = base + "?f=" + fechaInput.value + "&l=" + encodeURIComponent(codigo);
+    const [y, m, d] = fechaInput.value.split("-");
+    const f = new Date(y, m - 1, d).toLocaleDateString("es", { day:"numeric", month:"long", year:"numeric" });
+    const msg = "Lista de Jetro - " + f + "\n" + enlace;
+    window.open("https://wa.me/" + NUMERO_MANAGER + "?text=" + encodeURIComponent(msg), "_blank");
+  };
+
+  pintar();
+}
+</script>
+</body>
+</html>
