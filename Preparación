@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lista de Preparación</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial,sans-serif; background:#eef3fb; }
+  header { background:#0b3d91; color:#fff; padding:16px; }
+  h1 { margin:0; font-size:22px; }
+  #sub { font-size:14px; margin-top:4px; }
+  .item { background:#fff; margin:8px 12px; padding:12px; border-radius:12px; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.12); }
+  .item.on { border-color:#0b3d91; }
+  .fila { display:flex; align-items:center; gap:10px; }
+  .num { background:#0b3d91; color:#fff; border-radius:8px; min-width:34px; padding:6px 0; text-align:center; font-weight:bold; }
+  .nombre { flex:1; font-size:17px; font-weight:bold; }
+  .item input[type=checkbox] { width:28px; height:28px; flex-shrink:0; }
+  .opciones { display:flex; gap:8px; margin-top:10px; }
+  .opciones button { flex:1; padding:12px 4px; font-size:15px; font-weight:bold; border-radius:10px; border:2px solid #0b3d91; background:#fff; color:#0b3d91; }
+  .opciones button.activa { background:#d62828; border-color:#d62828; color:#fff; }
+  .etiquetas { margin:8px 0 0 44px; display:flex; flex-wrap:wrap; gap:6px; }
+  .etiquetas span { background:#eef3fb; color:#0b3d91; border-radius:8px; padding:5px 10px; font-size:14px; font-weight:bold; }
+  .etiquetas span.estado { background:#d62828; color:#fff; }
+  #panel { margin:16px 12px; padding:12px; background:#fff; border-radius:12px; }
+  #panel input { width:100%; padding:10px; font-size:16px; border:1px solid #ccc; border-radius:8px; margin-bottom:8px; }
+  #panel button { width:100%; padding:14px; font-size:16px; font-weight:bold; border:0; border-radius:10px; margin-bottom:8px; background:#ddd; color:#333; }
+  #panel #enviar { background:#25d366; color:#fff; }
+</style>
+</head>
+<body>
+<header><h1>👨‍🍳 Lista de Preparación diaria</h1><div id="sub"></div></header>
+<div id="lista"></div>
+<div id="panel" hidden>
+  <input id="nuevo" placeholder="Agregar otro...">
+  <button id="agregar">+ Agregar</button>
+  <label for="fecha">Fecha:</label>
+  <input type="date" id="fecha">
+  <button id="enviar">Enviar enlace por WhatsApp</button>
+  <button id="limpiar">Limpiar lista</button>
+</div>
+<script>
+const NUMERO_MANAGER = ""; // Opcional: número con código de país, sin signos
+const NOMBRES = ['Masa de P. 8"','Masa de P. 12"','Masa de P. 14"','Masa de Pizza 18"','Frijoles','Garbanzos','Green Peppers (Cortar)','Ground Beef','Ham (Cortar)','Hamburguesas','Meat Balls','Mushrooms','Onions','Panes Garlic rolls','Panes Sub','Pechuga Cortar','Pechuga Molida','Pico de Gallo','Provolone','Quinoa','Red Peppers','Rice, Basmati','Rice, Brown','Rice, White-blanco','Salsa Aioli','Salsa Alfredo','Salsa de cilantro','Salsa de Pizza','Salsa Marinara','Salsa Pesto','Sausage cocinar-cortar','Sopa de Lentejas','Sopa de Vegetales','Spaghetti','Sweet potatoe cocinar','Wings (Marinar- cocinar)','Raviolis Porcionar','Seaweed Porcionar'];
+const CON_OPCIONES = [5,26,29,32,33,35,36];
+const OPCIONES = ["A TERMINAR","A HACER"];
+
+const $ = id => document.getElementById(id);
+const crear = (tag, clase, texto) => { const e = document.createElement(tag); if (clase) e.className = clase; if (texto !== undefined) e.textContent = texto; return e; };
+const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) || def; } catch (e) { return def; } };
+const fechaLarga = t => { const [y,m,d] = t.split("-"); return y && d ? new Date(y, m-1, d).toLocaleDateString("es", {weekday:"long", day:"numeric", month:"long", year:"numeric"}) : ""; };
+
+const params = new URLSearchParams(location.search);
+
+if (params.has("l")) {
+  // Vista del manager
+  let lista = [];
+  try {
+    const b = atob(params.get("l").replace(/-/g,"+").replace(/_/g,"/"));
+    lista = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
+  } catch (e) {}
+  $("sub").textContent = fechaLarga(params.get("f") || "");
+  if (!lista.length) $("lista").append(crear("div","item","No se pudo leer la lista. Pide el enlace otra vez."));
+  lista.forEach(([num, nombre, opcion]) => {
+    const item = crear("div","item");
+    const fila =
